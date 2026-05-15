@@ -1,198 +1,116 @@
-# Upwind Security REST Collector IO
+# Snowflake REST Collector IO
 
-A Cribl Stream Pack for collecting security data from the [Upwind Security](https://upwind.io) platform via its REST API.
+Cribl Stream collector pack that gathers security and audit data from Snowflake via the SQL REST API (`/api/v2/statements`).
 
-## Overview
+## Data Collected
 
-Upwind is a Cloud Native Application Protection Platform (CNAPP) that provides inside-out security by correlating runtime sensor data with cloud platform signals. This pack collects the following data types:
-
-| Collector | Data Type | Schedule | Sourcetype |
-|---|---|---|---|
-| `in_upwind_alerts` | Security alerts | Every 5 minutes | `upwind:alert` |
-| `in_upwind_threats` | Runtime threat detections | Every 5 minutes | `upwind:threat` |
-| `in_upwind_vulnerabilities` | Vulnerability findings | Every 15 minutes | `upwind:vulnerability` |
-| `in_upwind_inventory` | Asset inventory | Every 6 hours | `upwind:asset` |
-| `in_upwind_identities` | Users & service accounts | Every 6 hours | `upwind:identity` |
+| Collector | View | Schedule | Sourcetype |
+|-----------|------|----------|------------|
+| Login History | `SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY` | Every 5 min | `snowflake:login` |
+| Query History | `SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY` | Every 5 min | `snowflake:query` |
+| Access History | `SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY` | Every 15 min | `snowflake:access` |
+| Sessions | `SNOWFLAKE.ACCOUNT_USAGE.SESSIONS` | Every 15 min | `snowflake:session` |
 
 ## Prerequisites
 
 - Cribl Stream 4.17.0 or later
-- An active Upwind Security account with API access
-- An Upwind API Key (generated from **Settings > API Keys** in the Upwind console)
-- Your Upwind Organization ID (found in **Settings > Organization**)
+- Snowflake account with `ACCOUNT_USAGE` access
+- Snowflake OAuth Security Integration configured for client credentials
 
-## Authentication
+### Snowflake OAuth Setup
 
-This pack uses Bearer token authentication. You will need:
+1. Create a security integration in Snowflake:
 
-- **API Key**: A long-lived API key generated from the Upwind console. Navigate to **Settings > API Keys > Generate New Key**. Copy the key immediately — it will not be shown again.
-- **Organization ID**: Your Upwind organization identifier. Found in **Settings > Organization** or in the URL when logged into the Upwind console.
+```sql
+CREATE SECURITY INTEGRATION cribl_oauth
+  TYPE = OAUTH
+  ENABLED = TRUE
+  OAUTH_CLIENT = CUSTOM
+  OAUTH_CLIENT_TYPE = 'CONFIDENTIAL'
+  OAUTH_REDIRECT_URI = 'https://localhost'
+  OAUTH_ISSUE_REFRESH_TOKENS = FALSE
+  OAUTH_ENFORCE_PKCE = FALSE;
+```
 
-> **Note**: OAuth2 client credentials (`upwind_client_id` / `upwind_client_secret`) are defined as variables for future OAuth2 support. If your Upwind environment requires OAuth2 authentication, contact Upwind support for the token endpoint URL and update the collector jobs accordingly.
+2. Retrieve the client ID and secret:
+
+```sql
+SELECT SYSTEM$SHOW_OAUTH_CLIENT_SECRETS('CRIBL_OAUTH');
+```
+
+3. Grant the integration's role access to `ACCOUNT_USAGE`:
+
+```sql
+GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE ACCOUNTADMIN;
+```
 
 ## Installation
 
-1. In Cribl Stream, navigate to **Packs > Add Pack > Install from File** (or from the Cribl Pack Dispensary).
-2. Upload or reference this pack.
-3. Configure the required variables (see below).
-4. Enable the collectors you need.
+1. Download the `.crbl` pack file or clone this repository
+2. In Cribl Stream, navigate to **Processing > Packs**
+3. Click **Add Pack** > **Import from File**
+4. Upload the pack and configure the required variables
 
 ## Configuration
 
 ### Required Variables
 
-Navigate to **Packs > cribl-upwind-rest-io > Variables** and set the following:
-
-| Variable | Type | Description |
-|---|---|---|
-| `upwind_api_key` | Encrypted String | **REQUIRED** — Your Upwind API Key |
-| `upwind_organization_id` | String | **REQUIRED** — Your Upwind Organization ID |
+| Variable | Description |
+|----------|-------------|
+| `snowflake_account_identifier` | Your Snowflake account identifier (e.g., `xy12345.us-east-1`) |
+| `snowflake_client_id` | OAuth2 Client ID from the security integration |
+| `snowflake_client_secret` | OAuth2 Client Secret (stored encrypted) |
+| `snowflake_warehouse` | Warehouse for query execution (e.g., `COMPUTE_WH`) |
 
 ### Optional Variables
 
-| Variable | Type | Default | Description |
-|---|---|---|---|
-| `upwind_client_id` | String | `YOUR_UPWIND_CLIENT_ID` | OAuth2 Client ID (reserved for future use) |
-| `upwind_client_secret` | Encrypted String | `YOUR_UPWIND_CLIENT_SECRET` | OAuth2 Client Secret (reserved for future use) |
-| `default_splunk_index` | String | `upwind` | Default Splunk index for all collected data |
-| `default_splunk_sourcetype` | String | `upwind:security` | Default Splunk sourcetype (overridden per-collector) |
+| Variable | Default | Description |
+|----------|---------|-------------|
+| `snowflake_role` | `ACCOUNTADMIN` | Role with ACCOUNT_USAGE access |
+| `default_splunk_index` | `snowflake` | Default destination index |
+| `default_splunk_sourcetype` | `snowflake:audit` | Default sourcetype |
 
-### Enabling Collectors
+## Authentication
 
-All collectors are **disabled by default**. To enable a collector:
+Uses OAuth2 client credentials flow via `authentication: login`:
 
-1. Navigate to **Data > Sources > Collector Jobs** in Cribl Stream.
-2. Locate the desired `in_upwind_*` job.
-3. Click **Edit** and toggle **Enabled** to `on`.
-4. Save the configuration.
+1. Cribl posts credentials to `https://<account>.snowflakecomputing.com/oauth/token-request`
+2. Receives an `access_token` in the response
+3. Passes the token as `Authorization: Bearer <token>` on all SQL API requests
+4. Includes `X-Snowflake-Authorization-Token-Type: OAUTH` header
 
-### Routing Data
+## API Details
 
-By default, all collectors send data to **Worker Group Routes** (`sendToRoutes: true`). You can configure routing in your Cribl Stream pipeline to send data to:
-- Splunk (via HEC)
-- Elastic
-- S3
-- Any other configured Cribl output
+Each collector issues a POST to `/api/v2/statements` with a JSON body containing:
+- `statement` — SQL query with time-window filter based on state tracking
+- `database` — `SNOWFLAKE`
+- `schema` — `ACCOUNT_USAGE`
+- `warehouse` — Configured warehouse
+- `role` — Configured role
 
-## Data Schema
+Responses contain a `data` array with row results and `resultSetMetaData` with column definitions.
 
-### Alerts (`upwind:alert`)
-```json
-{
-  "alertId": "...",
-  "severity": "CRITICAL|HIGH|MEDIUM|LOW|INFORMATIONAL",
-  "title": "...",
-  "description": "...",
-  "resourceId": "...",
-  "resourceType": "...",
-  "createdAt": "2024-01-01T00:00:00Z",
-  "updatedAt": "2024-01-01T00:00:00Z",
-  "status": "OPEN|RESOLVED|SUPPRESSED"
-}
-```
+## State Tracking
 
-### Vulnerabilities (`upwind:vulnerability`)
-```json
-{
-  "vulnerabilityId": "...",
-  "cveId": "CVE-XXXX-XXXXX",
-  "cvssScore": 9.8,
-  "severity": "CRITICAL|HIGH|MEDIUM|LOW",
-  "packageName": "...",
-  "packageVersion": "...",
-  "fixedVersion": "...",
-  "resourceId": "...",
-  "updatedAt": "2024-01-01T00:00:00Z"
-}
-```
+Each collector tracks the latest timestamp from successfully collected events. On subsequent runs, only records newer than the last-seen timestamp are fetched. First-run lookback is 7 days.
 
-### Assets (`upwind:asset`)
-```json
-{
-  "assetId": "...",
-  "resourceType": "Container|Pod|Node|Function|...",
-  "name": "...",
-  "cloudProvider": "AWS|GCP|Azure",
-  "region": "...",
-  "cluster": "...",
-  "namespace": "...",
-  "lastSeen": "2024-01-01T00:00:00Z"
-}
-```
+## Rate Limiting & Retries
 
-### Threats (`upwind:threat`)
-```json
-{
-  "threatId": "...",
-  "type": "...",
-  "severity": "CRITICAL|HIGH|MEDIUM|LOW",
-  "description": "...",
-  "resourceId": "...",
-  "processName": "...",
-  "timestamp": "2024-01-01T00:00:00Z"
-}
-```
-
-### Identities (`upwind:identity`)
-```json
-{
-  "identityId": "...",
-  "type": "User|ServiceAccount|Role",
-  "name": "...",
-  "cloudProvider": "AWS|GCP|Azure",
-  "permissions": ["..."],
-  "lastActivity": "2024-01-01T00:00:00Z"
-}
-```
-
-## API Endpoints Used
-
-All requests target `https://api.upwind.io/v1/organizations/{organizationId}/`:
-
-| Endpoint | Method | Description |
-|---|---|---|
-| `/alerts` | GET | Security alerts with time-range filtering |
-| `/vulnerabilities` | GET | Vulnerability findings |
-| `/inventory/assets` | GET | Asset inventory |
-| `/threats` | GET | Runtime threat detections |
-| `/identities` | GET | Identity and access data |
-
-### Pagination
-
-Upwind's API uses cursor-based pagination via a `nextPage` field in the response body. The collectors are configured to follow up to 100 pages per run with a page size of 500 records.
-
-### Rate Limiting
-
-The pack implements exponential backoff retry logic for HTTP `429` (Too Many Requests) and `503` (Service Unavailable) responses, with:
-- Initial retry interval: 1 second
-- Multiplier: 2x
-- Maximum interval: 20 seconds
-- Maximum retries: 5
+- Exponential backoff: 1s initial, 2x multiplier, 20s max
+- Retries on HTTP 429 (Too Many Requests) and 503 (Service Unavailable)
+- Max 5 retry attempts per request
+- Respects `Retry-After` header
 
 ## Troubleshooting
 
-**Collector returns 401 Unauthorized**
-- Verify `upwind_api_key` is set correctly and has not expired.
-- Ensure the API key has the necessary permissions in the Upwind console.
-
-**Collector returns 403 Forbidden**
-- Verify `upwind_organization_id` is correct.
-- Confirm your API key belongs to the specified organization.
-
-**No data collected**
-- Check that the collector is enabled.
-- Review the Cribl Stream job logs for error messages.
-- Verify network connectivity from Cribl workers to `api.upwind.io`.
-
-**Duplicate events**
-- State tracking is enabled for time-series collectors (alerts, threats). If state is reset, events within the overlap window may be re-collected.
+| Issue | Resolution |
+|-------|-----------|
+| 401 Unauthorized | Verify OAuth client ID/secret; ensure security integration is ENABLED |
+| 403 Forbidden | Confirm the role has `IMPORTED PRIVILEGES` on the SNOWFLAKE database |
+| Empty results | Check that the warehouse is running and not suspended |
+| Timeout | Increase warehouse size or reduce LIMIT in query; check `jobTimeout` setting |
+| 422 SQL error | Verify the role has access to ACCOUNT_USAGE views |
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE).
-
-## Support
-
-- Upwind documentation: https://docs.upwind.io
-- Cribl community: https://cribl.io/community
-- Pack issues: https://github.com/criblpacks/cribl-upwind-rest-io/issues
+Apache 2.0

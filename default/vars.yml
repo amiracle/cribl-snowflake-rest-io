@@ -1,25 +1,35 @@
-upwind_client_id:
+snowflake_account_identifier:
   type: string
   lib: custom
-  value: "'YOUR_UPWIND_CLIENT_ID'"
-  description: "REQUIRED: Your Upwind OAuth2 Client ID."
-upwind_client_secret:
+  value: "'YOUR_ACCOUNT_IDENTIFIER'"
+  description: "REQUIRED: Your Snowflake account identifier (e.g., 'xy12345.us-east-1')."
+snowflake_client_id:
+  type: string
+  lib: custom
+  value: "'YOUR_OAUTH_CLIENT_ID'"
+  description: "REQUIRED: OAuth2 Client ID from your Snowflake Security Integration."
+snowflake_client_secret:
   type: encryptedString
   lib: custom
-  value: "YOUR_UPWIND_CLIENT_SECRET"
-  description: "REQUIRED: Your Upwind OAuth2 Client Secret."
-upwind_organization_id:
+  value: "YOUR_OAUTH_CLIENT_SECRET"
+  description: "REQUIRED: OAuth2 Client Secret from your Snowflake Security Integration."
+snowflake_warehouse:
   type: string
   lib: custom
-  value: "'YOUR_UPWIND_ORGANIZATION_ID'"
-  description: "REQUIRED: Your Upwind Organization ID. Found in the Upwind console URL or Settings."
+  value: "'COMPUTE_WH'"
+  description: "REQUIRED: Snowflake warehouse to use for executing queries."
+snowflake_role:
+  type: string
+  lib: custom
+  value: "'ACCOUNTADMIN'"
+  description: "Role with access to SNOWFLAKE.ACCOUNT_USAGE views (default: ACCOUNTADMIN)."
 default_splunk_index:
   type: string
   lib: custom
-  value: "'upwind'"
-  description: "Default Splunk index for Upwind data."
+  value: "'snowflake'"
+  description: "Default Splunk index for Snowflake audit data."
 default_splunk_sourcetype:
   type: string
   lib: custom
-  value: "'upwind:security'"
-  description: "Default Splunk sourcetype for Upwind data."
+  value: "'snowflake:audit'"
+  description: "Default Splunk sourcetype for Snowflake audit data."

@@ -1,4 +1,4 @@
-in_upwind_alerts:
+in_snowflake_login_history:
   type: collection
   disabled: true
   sendToRoutes: true
@@ -6,15 +6,15 @@ in_upwind_alerts:
     disabled: true
   throttleRatePerSec: "0"
   breakerRulesets:
-    - Upwind API Ruleset
+    - Snowflake API Ruleset
   metadata:
     - name: __packsource
-      value: "'cribl-upwind-rest-io.upwind-alerts'"
+      value: "'cribl-snowflake-rest-io.snowflake-login-history'"
     - name: sourcetype
-      value: "'upwind:alert'"
+      value: "'snowflake:login'"
     - name: index
       value: C.vars['default_splunk_index']
-in_upwind_vulnerabilities:
+in_snowflake_query_history:
   type: collection
   disabled: true
   sendToRoutes: true
@@ -22,15 +22,15 @@ in_upwind_vulnerabilities:
     disabled: true
   throttleRatePerSec: "0"
   breakerRulesets:
-    - Upwind API Ruleset
+    - Snowflake API Ruleset
   metadata:
     - name: __packsource
-      value: "'cribl-upwind-rest-io.upwind-vulnerabilities'"
+      value: "'cribl-snowflake-rest-io.snowflake-query-history'"
     - name: sourcetype
-      value: "'upwind:vulnerability'"
+      value: "'snowflake:query'"
     - name: index
       value: C.vars['default_splunk_index']
-in_upwind_inventory:
+in_snowflake_access_history:
   type: collection
   disabled: true
   sendToRoutes: true
@@ -38,15 +38,15 @@ in_upwind_inventory:
     disabled: true
   throttleRatePerSec: "0"
   breakerRulesets:
-    - Upwind API Ruleset
+    - Snowflake API Ruleset
   metadata:
     - name: __packsource
-      value: "'cribl-upwind-rest-io.upwind-inventory'"
+      value: "'cribl-snowflake-rest-io.snowflake-access-history'"
     - name: sourcetype
-      value: "'upwind:asset'"
+      value: "'snowflake:access'"
     - name: index
       value: C.vars['default_splunk_index']
-in_upwind_threats:
+in_snowflake_sessions:
   type: collection
   disabled: true
   sendToRoutes: true
@@ -54,27 +54,11 @@ in_upwind_threats:
     disabled: true
   throttleRatePerSec: "0"
   breakerRulesets:
-    - Upwind API Ruleset
+    - Snowflake API Ruleset
   metadata:
     - name: __packsource
-      value: "'cribl-upwind-rest-io.upwind-threats'"
+      value: "'cribl-snowflake-rest-io.snowflake-sessions'"
     - name: sourcetype
-      value: "'upwind:threat'"
-    - name: index
-      value: C.vars['default_splunk_index']
-in_upwind_identities:
-  type: collection
-  disabled: true
-  sendToRoutes: true
-  preprocess:
-    disabled: true
-  throttleRatePerSec: "0"
-  breakerRulesets:
-    - Upwind API Ruleset
-  metadata:
-    - name: __packsource
-      value: "'cribl-upwind-rest-io.upwind-identities'"
-    - name: sourcetype
-      value: "'upwind:identity'"
+      value: "'snowflake:session'"
     - name: index
       value: C.vars['default_splunk_index']

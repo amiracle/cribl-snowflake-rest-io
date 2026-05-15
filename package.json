@@ -1,12 +1,12 @@
 {
-  "name": "cribl-upwind-rest-io",
+  "name": "cribl-snowflake-rest-io",
   "version": "1.0.0",
   "minLogStreamVersion": "4.17.0",
   "author": "Cribl Packs Team",
-  "description": "Collector pack to process data from the Upwind Security REST API.",
-  "displayName": "Upwind Security Rest Collector IO",
+  "description": "Collector pack to gather security and audit data from Snowflake via the SQL REST API.",
+  "displayName": "Snowflake REST Collector IO",
   "tags": {
-    "streamtags": ["upwind", "security", "cnapp"],
+    "streamtags": ["snowflake", "security", "audit"],
     "dataType": ["logs"],
     "useCase": ["reduction", "routing"]
   },

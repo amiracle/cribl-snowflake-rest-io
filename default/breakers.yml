@@ -1,10 +1,10 @@
-Upwind API Ruleset:
+Snowflake API Ruleset:
   lib: custom
   minRawLength: 256
   rules:
-    - condition: _raw.includes('"severity"') && _raw.includes('"alertId"')
+    - condition: _raw.includes('"EVENT_TIMESTAMP"') || _raw.includes('"LOGIN_HISTORY"')
       type: json_array
-      timestampAnchorRegex: /createdAt/
+      timestampAnchorRegex: /EVENT_TIMESTAMP/
       timestamp:
         type: auto
         length: 150
@@ -17,11 +17,11 @@ Upwind API Ruleset:
       shouldUseDataRaw: false
       jsonExtractAll: false
       eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Upwind Alerts
+      name: Snowflake Login History
       jsonArrayField: data
-    - condition: _raw.includes('"cveId"') || _raw.includes('"cvssScore"')
+    - condition: _raw.includes('"QUERY_ID"') || _raw.includes('"QUERY_TEXT"')
       type: json_array
-      timestampAnchorRegex: /updatedAt/
+      timestampAnchorRegex: /START_TIME/
       timestamp:
         type: auto
         length: 150
@@ -34,11 +34,11 @@ Upwind API Ruleset:
       shouldUseDataRaw: false
       jsonExtractAll: false
       eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Upwind Vulnerabilities
+      name: Snowflake Query History
       jsonArrayField: data
-    - condition: _raw.includes('"assetId"') || _raw.includes('"resourceType"')
+    - condition: _raw.includes('"QUERY_START_TIME"') && _raw.includes('"DIRECT_OBJECTS_ACCESSED"')
       type: json_array
-      timestampAnchorRegex: /lastSeen/
+      timestampAnchorRegex: /QUERY_START_TIME/
       timestamp:
         type: auto
         length: 150
@@ -51,11 +51,11 @@ Upwind API Ruleset:
       shouldUseDataRaw: false
       jsonExtractAll: false
       eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Upwind Inventory
+      name: Snowflake Access History
       jsonArrayField: data
     - condition: "true"
       type: json_array
-      timestampAnchorRegex: /timestamp|createdAt|updatedAt/
+      timestampAnchorRegex: /CREATED_ON|EVENT_TIMESTAMP|START_TIME/
       timestamp:
         type: auto
         length: 150
@@ -68,6 +68,6 @@ Upwind API Ruleset:
       shouldUseDataRaw: false
       jsonExtractAll: false
       eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Upwind API Default
+      name: Snowflake API Default
       jsonArrayField: data
-  description: "Event breaking rules for the Upwind Security REST API. Handles alerts, vulnerabilities, inventory, threats, and identity data."
+  description: "Event breaking rules for the Snowflake SQL REST API. Handles login history, query history, access history, and session data."

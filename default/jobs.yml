@@ -1,4 +1,4 @@
-in_upwind_alerts:
+in_snowflake_login_history:
   type: collection
   ttl: 4h
   ignoreGroupJobsLimit: false
@@ -30,15 +30,15 @@ in_upwind_alerts:
     conf:
       discovery:
         discoverType: none
-      collectMethod: get
+      collectMethod: post
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: |-
+        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY WHERE EVENT_TIMESTAMP > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY EVENT_TIMESTAMP ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
       pagination:
-        type: response_body
-        attribute:
-          - nextPage
-        maxPages: 100
+        type: none
       authentication: login
-      loginUrl: "'https://auth.upwind.io/oauth/token'"
-      loginBody: "`client_id=${C.vars['upwind_client_id']}&client_secret=${C.vars['upwind_client_secret']}&grant_type=client_credentials&audience=https://api.upwind.io`"
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -66,17 +66,14 @@ in_upwind_alerts:
         retryHeaderName: retry-after
       __scheduling:
         stateTracking: {}
-      collectUrl: "`https://api.upwind.io/v1/organizations/${C.vars['upwind_organization_id']}/alerts`"
-      collectRequestParams:
-        - name: from
-          value: "`${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}`"
-        - name: to
-          value: "`${C.Time.strftime(latest || Date.now()/1000, '%Y-%m-%dT%H:%M:%SZ')}`"
-        - name: limit
-          value: "'500'"
+      collectRequestParams: []
       collectRequestHeaders:
+        - name: Content-Type
+          value: "'application/json'"
         - name: Accept
           value: "'application/json'"
+        - name: X-Snowflake-Authorization-Token-Type
+          value: "'OAUTH'"
       username: SET_VARIABLE_INSTEAD
       password: SET_VARIABLE_INSTEAD
     destructive: false
@@ -90,18 +87,118 @@ in_upwind_alerts:
       disabled: true
     throttleRatePerSec: "0"
     breakerRulesets:
-      - Upwind API Ruleset
+      - Snowflake API Ruleset
     metadata:
       - name: __packsource
-        value: "'cribl-upwind-rest-io.upwind-alerts'"
+        value: "'cribl-snowflake-rest-io.snowflake-login-history'"
       - name: sourcetype
-        value: "'upwind:alert'"
+        value: "'snowflake:login'"
       - name: index
         value: C.vars['default_splunk_index']
   savedState: {}
   notifications: []
-  description: "Collects security alerts from the Upwind Security platform every 5 minutes."
-in_upwind_vulnerabilities:
+  description: "Collects login history from Snowflake ACCOUNT_USAGE every 5 minutes."
+in_snowflake_query_history:
+  type: collection
+  ttl: 4h
+  ignoreGroupJobsLimit: false
+  removeFields: []
+  resumeOnBoot: false
+  schedule:
+    cronSchedule: "*/5 * * * *"
+    maxConcurrentRuns: 1
+    skippable: true
+    run:
+      rescheduleDroppedTasks: true
+      maxTaskReschedule: 1
+      logLevel: info
+      jobTimeout: 60m
+      mode: run
+      timeRangeType: relative
+      timeWarning: {}
+      expression: "true"
+      minTaskSize: 1MB
+      maxTaskSize: 10MB
+      stateTracking:
+        stateUpdateExpression: "__timestampExtracted !== false && {latestTime: (state.latestTime || 0) > _time ? state.latestTime : _time}"
+        stateMergeExpression: "(prevState.latestTime || 0) > newState.latestTime ? prevState : newState"
+        enabled: true
+    enabled: false
+  streamtags: []
+  workerAffinity: false
+  collector:
+    conf:
+      discovery:
+        discoverType: none
+      collectMethod: post
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: |-
+        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY WHERE START_TIME > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY START_TIME ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
+      pagination:
+        type: none
+      authentication: login
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
+      tokenRespAttribute: access_token
+      getAuthTokenFromHeader: false
+      authHeaderKey: Authorization
+      authHeaderExpr: "`Bearer ${token}`"
+      timeout: 0
+      useRoundRobinDns: false
+      disableTimeFilter: false
+      decodeUrl: false
+      rejectUnauthorized: true
+      captureHeaders: false
+      stopOnEmptyResults: true
+      safeHeaders: []
+      retryRules:
+        type: backoff
+        interval: 1000
+        limit: 5
+        multiplier: 2
+        maxIntervalMs: 20000
+        codes:
+          - 429
+          - 503
+        enableHeader: true
+        retryConnectTimeout: false
+        retryConnectReset: false
+        retryHeaderName: retry-after
+      __scheduling:
+        stateTracking: {}
+      collectRequestParams: []
+      collectRequestHeaders:
+        - name: Content-Type
+          value: "'application/json'"
+        - name: Accept
+          value: "'application/json'"
+        - name: X-Snowflake-Authorization-Token-Type
+          value: "'OAUTH'"
+      username: SET_VARIABLE_INSTEAD
+      password: SET_VARIABLE_INSTEAD
+    destructive: false
+    encoding: utf8
+    type: rest
+  input:
+    type: collection
+    staleChannelFlushMs: 10000
+    sendToRoutes: true
+    preprocess:
+      disabled: true
+    throttleRatePerSec: "0"
+    breakerRulesets:
+      - Snowflake API Ruleset
+    metadata:
+      - name: __packsource
+        value: "'cribl-snowflake-rest-io.snowflake-query-history'"
+      - name: sourcetype
+        value: "'snowflake:query'"
+      - name: index
+        value: C.vars['default_splunk_index']
+  savedState: {}
+  notifications: []
+  description: "Collects query history from Snowflake ACCOUNT_USAGE every 5 minutes."
+in_snowflake_access_history:
   type: collection
   ttl: 4h
   ignoreGroupJobsLimit: false
@@ -133,15 +230,15 @@ in_upwind_vulnerabilities:
     conf:
       discovery:
         discoverType: none
-      collectMethod: get
+      collectMethod: post
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: |-
+        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY WHERE QUERY_START_TIME > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY QUERY_START_TIME ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
       pagination:
-        type: response_body
-        attribute:
-          - nextPage
-        maxPages: 100
+        type: none
       authentication: login
-      loginUrl: "'https://auth.upwind.io/oauth/token'"
-      loginBody: "`client_id=${C.vars['upwind_client_id']}&client_secret=${C.vars['upwind_client_secret']}&grant_type=client_credentials&audience=https://api.upwind.io`"
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -169,15 +266,14 @@ in_upwind_vulnerabilities:
         retryHeaderName: retry-after
       __scheduling:
         stateTracking: {}
-      collectUrl: "`https://api.upwind.io/v1/organizations/${C.vars['upwind_organization_id']}/vulnerability-findings`"
-      collectRequestParams:
-        - name: last_scan_time
-          value: "`${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}`"
-        - name: limit
-          value: "'500'"
+      collectRequestParams: []
       collectRequestHeaders:
+        - name: Content-Type
+          value: "'application/json'"
         - name: Accept
           value: "'application/json'"
+        - name: X-Snowflake-Authorization-Token-Type
+          value: "'OAUTH'"
       username: SET_VARIABLE_INSTEAD
       password: SET_VARIABLE_INSTEAD
     destructive: false
@@ -191,121 +287,25 @@ in_upwind_vulnerabilities:
       disabled: true
     throttleRatePerSec: "0"
     breakerRulesets:
-      - Upwind API Ruleset
+      - Snowflake API Ruleset
     metadata:
       - name: __packsource
-        value: "'cribl-upwind-rest-io.upwind-vulnerabilities'"
+        value: "'cribl-snowflake-rest-io.snowflake-access-history'"
       - name: sourcetype
-        value: "'upwind:vulnerability'"
+        value: "'snowflake:access'"
       - name: index
         value: C.vars['default_splunk_index']
   savedState: {}
   notifications: []
-  description: "Collects vulnerability findings from the Upwind Security platform every 15 minutes."
-in_upwind_inventory:
+  description: "Collects access history from Snowflake ACCOUNT_USAGE every 15 minutes."
+in_snowflake_sessions:
   type: collection
   ttl: 4h
   ignoreGroupJobsLimit: false
   removeFields: []
   resumeOnBoot: false
   schedule:
-    cronSchedule: 7 */6 * * *
-    maxConcurrentRuns: 1
-    skippable: true
-    run:
-      rescheduleDroppedTasks: true
-      maxTaskReschedule: 1
-      logLevel: info
-      jobTimeout: 60m
-      mode: run
-      timeRangeType: relative
-      timeWarning: {}
-      expression: "true"
-      minTaskSize: 1MB
-      maxTaskSize: 10MB
-      stateTracking: {}
-    enabled: false
-  streamtags: []
-  workerAffinity: false
-  collector:
-    conf:
-      discovery:
-        discoverType: none
-      collectMethod: get
-      pagination:
-        type: response_body
-        attribute:
-          - nextPage
-        maxPages: 100
-      authentication: login
-      loginUrl: "'https://auth.upwind.io/oauth/token'"
-      loginBody: "`client_id=${C.vars['upwind_client_id']}&client_secret=${C.vars['upwind_client_secret']}&grant_type=client_credentials&audience=https://api.upwind.io`"
-      tokenRespAttribute: access_token
-      getAuthTokenFromHeader: false
-      authHeaderKey: Authorization
-      authHeaderExpr: "`Bearer ${token}`"
-      timeout: 0
-      useRoundRobinDns: false
-      disableTimeFilter: false
-      decodeUrl: false
-      rejectUnauthorized: true
-      captureHeaders: false
-      stopOnEmptyResults: true
-      safeHeaders: []
-      retryRules:
-        type: backoff
-        interval: 1000
-        limit: 5
-        multiplier: 2
-        maxIntervalMs: 20000
-        codes:
-          - 429
-          - 503
-        enableHeader: true
-        retryConnectTimeout: false
-        retryConnectReset: false
-        retryHeaderName: retry-after
-      __scheduling:
-        stateTracking: {}
-      collectUrl: "`https://api.upwind.io/v1/organizations/${C.vars['upwind_organization_id']}/inventory/assets`"
-      collectRequestParams:
-        - name: limit
-          value: "'500'"
-      collectRequestHeaders:
-        - name: Accept
-          value: "'application/json'"
-      username: SET_VARIABLE_INSTEAD
-      password: SET_VARIABLE_INSTEAD
-    destructive: false
-    encoding: utf8
-    type: rest
-  input:
-    type: collection
-    staleChannelFlushMs: 10000
-    sendToRoutes: true
-    preprocess:
-      disabled: true
-    throttleRatePerSec: "0"
-    breakerRulesets:
-      - Upwind API Ruleset
-    metadata:
-      - name: __packsource
-        value: "'cribl-upwind-rest-io.upwind-inventory'"
-      - name: sourcetype
-        value: "'upwind:asset'"
-      - name: index
-        value: C.vars['default_splunk_index']
-  savedState: {}
-  notifications: []
-  description: "Collects asset inventory from the Upwind Security platform every 6 hours."
-in_upwind_threats:
-  type: collection
-  ttl: 4h
-  ignoreGroupJobsLimit: false
-  removeFields: []
-  resumeOnBoot: false
-  schedule:
-    cronSchedule: "*/5 * * * *"
+    cronSchedule: "*/15 * * * *"
     maxConcurrentRuns: 1
     skippable: true
     run:
@@ -330,15 +330,15 @@ in_upwind_threats:
     conf:
       discovery:
         discoverType: none
-      collectMethod: get
+      collectMethod: post
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: |-
+        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.SESSIONS WHERE CREATED_ON > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY CREATED_ON ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
       pagination:
-        type: response_body
-        attribute:
-          - nextPage
-        maxPages: 100
+        type: none
       authentication: login
-      loginUrl: "'https://auth.upwind.io/oauth/token'"
-      loginBody: "`client_id=${C.vars['upwind_client_id']}&client_secret=${C.vars['upwind_client_secret']}&grant_type=client_credentials&audience=https://api.upwind.io`"
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -366,17 +366,14 @@ in_upwind_threats:
         retryHeaderName: retry-after
       __scheduling:
         stateTracking: {}
-      collectUrl: "`https://api.upwind.io/v1/organizations/${C.vars['upwind_organization_id']}/threats`"
-      collectRequestParams:
-        - name: from
-          value: "`${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}`"
-        - name: to
-          value: "`${C.Time.strftime(latest || Date.now()/1000, '%Y-%m-%dT%H:%M:%SZ')}`"
-        - name: limit
-          value: "'500'"
+      collectRequestParams: []
       collectRequestHeaders:
+        - name: Content-Type
+          value: "'application/json'"
         - name: Accept
           value: "'application/json'"
+        - name: X-Snowflake-Authorization-Token-Type
+          value: "'OAUTH'"
       username: SET_VARIABLE_INSTEAD
       password: SET_VARIABLE_INSTEAD
     destructive: false
@@ -390,110 +387,14 @@ in_upwind_threats:
       disabled: true
     throttleRatePerSec: "0"
     breakerRulesets:
-      - Upwind API Ruleset
+      - Snowflake API Ruleset
     metadata:
       - name: __packsource
-        value: "'cribl-upwind-rest-io.upwind-threats'"
+        value: "'cribl-snowflake-rest-io.snowflake-sessions'"
       - name: sourcetype
-        value: "'upwind:threat'"
+        value: "'snowflake:session'"
       - name: index
         value: C.vars['default_splunk_index']
   savedState: {}
   notifications: []
-  description: "Collects runtime threat detections from the Upwind Security platform every 5 minutes."
-in_upwind_identities:
-  type: collection
-  ttl: 4h
-  ignoreGroupJobsLimit: false
-  removeFields: []
-  resumeOnBoot: false
-  schedule:
-    cronSchedule: 3 */6 * * *
-    maxConcurrentRuns: 1
-    skippable: true
-    run:
-      rescheduleDroppedTasks: true
-      maxTaskReschedule: 1
-      logLevel: info
-      jobTimeout: 60m
-      mode: run
-      timeRangeType: relative
-      timeWarning: {}
-      expression: "true"
-      minTaskSize: 1MB
-      maxTaskSize: 10MB
-      stateTracking: {}
-    enabled: false
-  streamtags: []
-  workerAffinity: false
-  collector:
-    conf:
-      discovery:
-        discoverType: none
-      collectMethod: get
-      pagination:
-        type: response_body
-        attribute:
-          - nextPage
-        maxPages: 100
-      authentication: login
-      loginUrl: "'https://auth.upwind.io/oauth/token'"
-      loginBody: "`client_id=${C.vars['upwind_client_id']}&client_secret=${C.vars['upwind_client_secret']}&grant_type=client_credentials&audience=https://api.upwind.io`"
-      tokenRespAttribute: access_token
-      getAuthTokenFromHeader: false
-      authHeaderKey: Authorization
-      authHeaderExpr: "`Bearer ${token}`"
-      timeout: 0
-      useRoundRobinDns: false
-      disableTimeFilter: false
-      decodeUrl: false
-      rejectUnauthorized: true
-      captureHeaders: false
-      stopOnEmptyResults: true
-      safeHeaders: []
-      retryRules:
-        type: backoff
-        interval: 1000
-        limit: 5
-        multiplier: 2
-        maxIntervalMs: 20000
-        codes:
-          - 429
-          - 503
-        enableHeader: true
-        retryConnectTimeout: false
-        retryConnectReset: false
-        retryHeaderName: retry-after
-      __scheduling:
-        stateTracking: {}
-      collectUrl: "`https://api.upwind.io/v1/organizations/${C.vars['upwind_organization_id']}/identities`"
-      collectRequestParams:
-        - name: limit
-          value: "'500'"
-      collectRequestHeaders:
-        - name: Accept
-          value: "'application/json'"
-      username: SET_VARIABLE_INSTEAD
-      password: SET_VARIABLE_INSTEAD
-    destructive: false
-    encoding: utf8
-    type: rest
-  input:
-    type: collection
-    staleChannelFlushMs: 10000
-    sendToRoutes: true
-    preprocess:
-      disabled: true
-    throttleRatePerSec: "0"
-    breakerRulesets:
-      - Upwind API Ruleset
-    metadata:
-      - name: __packsource
-        value: "'cribl-upwind-rest-io.upwind-identities'"
-      - name: sourcetype
-        value: "'upwind:identity'"
-      - name: index
-        value: C.vars['default_splunk_index']
-  savedState: {}
-  notifications: []
-  description: "Collects identity data (users, service accounts) from the Upwind Security platform every 6 hours."
+  description: "Collects session data from Snowflake ACCOUNT_USAGE every 15 minutes."
