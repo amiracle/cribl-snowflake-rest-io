@@ -38,7 +38,7 @@ in_snowflake_login_history:
         type: none
       authentication: login
       loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -138,7 +138,7 @@ in_snowflake_query_history:
         type: none
       authentication: login
       loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -238,7 +238,7 @@ in_snowflake_access_history:
         type: none
       authentication: login
       loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -338,7 +338,7 @@ in_snowflake_sessions:
         type: none
       authentication: login
       loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=client_credentials&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization

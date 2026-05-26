@@ -15,34 +15,84 @@ Cribl Stream collector pack that gathers security and audit data from Snowflake 
 
 - Cribl Stream 4.17.0 or later
 - Snowflake account with `ACCOUNT_USAGE` access
-- Snowflake OAuth Security Integration configured for client credentials
+- RSA key pair for JWT authentication
 
-### Snowflake OAuth Setup
+## Authentication Setup (Key Pair JWT)
 
-1. Create a security integration in Snowflake:
+### Step 1: Generate RSA Key Pair
 
-```sql
-CREATE SECURITY INTEGRATION cribl_oauth
-  TYPE = OAUTH
-  ENABLED = TRUE
-  OAUTH_CLIENT = CUSTOM
-  OAUTH_CLIENT_TYPE = 'CONFIDENTIAL'
-  OAUTH_REDIRECT_URI = 'https://localhost'
-  OAUTH_ISSUE_REFRESH_TOKENS = FALSE
-  OAUTH_ENFORCE_PKCE = FALSE;
+```bash
+# Generate private key
+openssl genrsa 2048 | openssl pkcs8 -topk8 -inform PEM -out rsa_key.p8 -nocrypt
+
+# Generate public key
+openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub
 ```
 
-2. Retrieve the client ID and secret:
+### Step 2: Assign Public Key to Snowflake User
 
 ```sql
-SELECT SYSTEM$SHOW_OAUTH_CLIENT_SECRETS('CRIBL_OAUTH');
-```
+-- Create a service user (or use an existing one)
+CREATE USER cribl_collector
+  TYPE = SERVICE
+  DEFAULT_ROLE = ACCOUNTADMIN
+  DEFAULT_WAREHOUSE = COMPUTE_WH;
 
-3. Grant the integration's role access to `ACCOUNT_USAGE`:
+-- Assign the public key (paste contents without header/footer)
+ALTER USER cribl_collector SET RSA_PUBLIC_KEY='MIIBIjANBgkqh...your_key_here...';
 
-```sql
+-- Grant access to ACCOUNT_USAGE
 GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE ACCOUNTADMIN;
 ```
+
+### Step 3: Generate JWT Token
+
+Use the helper script to generate a JWT (valid up to 60 minutes):
+
+```python
+#!/usr/bin/env python3
+"""Generate a Snowflake JWT for key pair authentication."""
+import hashlib
+import base64
+import time
+import jwt  # pip install PyJWT cryptography
+from cryptography.hazmat.primitives import serialization
+
+# Configuration
+ACCOUNT = "MYORG-MYACCOUNT"  # Uppercase account identifier
+USER = "CRIBL_COLLECTOR"      # Uppercase username
+PRIVATE_KEY_PATH = "rsa_key.p8"
+
+# Load private key
+with open(PRIVATE_KEY_PATH, "rb") as f:
+    private_key = serialization.load_pem_private_key(f.read(), password=None)
+
+# Get public key fingerprint
+public_key_bytes = private_key.public_key().public_bytes(
+    serialization.Encoding.DER,
+    serialization.PublicFormat.SubjectPublicKeyInfo
+)
+sha256_hash = hashlib.sha256(public_key_bytes).digest()
+fingerprint = "SHA256:" + base64.b64encode(sha256_hash).decode()
+
+# Build JWT
+now = int(time.time())
+payload = {
+    "iss": f"{ACCOUNT}.{USER}.{fingerprint}",
+    "sub": f"{ACCOUNT}.{USER}",
+    "iat": now,
+    "exp": now + 3600,  # 60 minutes
+}
+
+token = jwt.encode(payload, private_key, algorithm="RS256")
+print(token)
+```
+
+### Step 4: Configure Cribl Pack Variables
+
+Paste the generated JWT into the `snowflake_jwt_token` variable in Cribl Stream.
+
+**Important:** The JWT expires after 60 minutes. For production use, set up a cron job or external process to regenerate the token and update the Cribl variable via the API.
 
 ## Installation
 
@@ -57,9 +107,10 @@ GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE ACCOUNTADMIN;
 
 | Variable | Description |
 |----------|-------------|
-| `snowflake_account_identifier` | Your Snowflake account identifier (e.g., `xy12345.us-east-1`) |
-| `snowflake_client_id` | OAuth2 Client ID from the security integration |
-| `snowflake_client_secret` | OAuth2 Client Secret (stored encrypted) |
+| `snowflake_account_identifier` | Account identifier for URLs (e.g., `myorg-myaccount`) |
+| `snowflake_account_locator` | Uppercase account locator for JWT (e.g., `MYORG-MYACCOUNT`) |
+| `snowflake_user` | Snowflake user with RSA public key assigned |
+| `snowflake_jwt_token` | Pre-generated JWT signed with RSA private key |
 | `snowflake_warehouse` | Warehouse for query execution (e.g., `COMPUTE_WH`) |
 
 ### Optional Variables
@@ -70,14 +121,12 @@ GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE ACCOUNTADMIN;
 | `default_splunk_index` | `snowflake` | Default destination index |
 | `default_splunk_sourcetype` | `snowflake:audit` | Default sourcetype |
 
-## Authentication
+## Authentication Flow
 
-Uses OAuth2 client credentials flow via `authentication: login`:
-
-1. Cribl posts credentials to `https://<account>.snowflakecomputing.com/oauth/token-request`
-2. Receives an `access_token` in the response
-3. Passes the token as `Authorization: Bearer <token>` on all SQL API requests
-4. Includes `X-Snowflake-Authorization-Token-Type: OAUTH` header
+1. Cribl posts the JWT to `https://<account>.snowflakecomputing.com/oauth/token-request` with `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`
+2. Snowflake validates the JWT signature against the user's registered public key
+3. Returns an `access_token` (OAuth token)
+4. Cribl passes the token as `Authorization: Bearer <token>` with `X-Snowflake-Authorization-Token-Type: OAUTH` header on SQL API requests
 
 ## API Details
 
@@ -101,15 +150,30 @@ Each collector tracks the latest timestamp from successfully collected events. O
 - Max 5 retry attempts per request
 - Respects `Retry-After` header
 
+## JWT Token Renewal
+
+The JWT token has a maximum lifetime of 60 minutes. For unattended operation, automate token renewal:
+
+```bash
+# Example cron job (every 50 minutes)
+*/50 * * * * /path/to/generate_jwt.py | curl -s -X PATCH \
+  "https://your-cribl-leader:9000/api/v1/m/default/packs/cribl-snowflake-rest-io/vars/snowflake_jwt_token" \
+  -H "Authorization: Bearer <cribl_api_token>" \
+  -H "Content-Type: application/json" \
+  -d "{\"value\": \"$(cat)\"}"
+```
+
 ## Troubleshooting
 
 | Issue | Resolution |
 |-------|-----------|
-| 401 Unauthorized | Verify OAuth client ID/secret; ensure security integration is ENABLED |
-| 403 Forbidden | Confirm the role has `IMPORTED PRIVILEGES` on the SNOWFLAKE database |
-| Empty results | Check that the warehouse is running and not suspended |
-| Timeout | Increase warehouse size or reduce LIMIT in query; check `jobTimeout` setting |
-| 422 SQL error | Verify the role has access to ACCOUNT_USAGE views |
+| `invalid_client` | Wrong JWT format or user doesn't have RSA key assigned |
+| `invalid_grant` | JWT expired or wrong grant_type; regenerate token |
+| 401 Unauthorized | Token expired; regenerate JWT |
+| 403 Forbidden | Role lacks `IMPORTED PRIVILEGES` on SNOWFLAKE database |
+| Empty results | Check warehouse is running and not suspended |
+| Timeout | Increase warehouse size or reduce LIMIT; check `jobTimeout` |
+| 422 SQL error | Verify role has access to ACCOUNT_USAGE views |
 
 ## License
 

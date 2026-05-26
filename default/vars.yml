@@ -2,17 +2,22 @@ snowflake_account_identifier:
   type: string
   lib: custom
   value: "'YOUR_ACCOUNT_IDENTIFIER'"
-  description: "REQUIRED: Your Snowflake account identifier (e.g., 'xy12345.us-east-1')."
-snowflake_client_id:
+  description: "REQUIRED: Your Snowflake account identifier (e.g., 'myorg-myaccount')."
+snowflake_account_locator:
   type: string
   lib: custom
-  value: "'YOUR_OAUTH_CLIENT_ID'"
-  description: "REQUIRED: OAuth2 Client ID from your Snowflake Security Integration."
-snowflake_client_secret:
+  value: "'YOUR_ACCOUNT_LOCATOR'"
+  description: "REQUIRED: Uppercase account locator used in JWT (e.g., 'MYORG-MYACCOUNT')."
+snowflake_user:
+  type: string
+  lib: custom
+  value: "'YOUR_SERVICE_USER'"
+  description: "REQUIRED: Snowflake user with RSA public key assigned."
+snowflake_jwt_token:
   type: encryptedString
   lib: custom
-  value: "YOUR_OAUTH_CLIENT_SECRET"
-  description: "REQUIRED: OAuth2 Client Secret from your Snowflake Security Integration."
+  value: "YOUR_JWT_TOKEN"
+  description: "REQUIRED: Pre-generated JWT signed with your RSA private key. Regenerate before expiry (max 60 min)."
 snowflake_warehouse:
   type: string
   lib: custom
