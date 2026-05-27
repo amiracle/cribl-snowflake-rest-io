@@ -2,6 +2,22 @@
 
 Cribl Stream collector pack that gathers security and audit data from Snowflake via the SQL REST API (`/api/v2/statements`).
 
+## Quick Start with Snowflake Notebook
+
+A Jupyter notebook (`snowflake_workspace.ipynb`) is included to help you set up the Snowflake environment for this pack. Import it into your Snowflake SQL Worksheet or run it locally to:
+
+1. Create the OAuth security integration
+2. Test the SQL queries used by each collector
+3. Set up the JWT key pair authentication (optional)
+4. Validate the `CRIBL_COLLECTOR` user and RSA key assignment
+5. Verify your account and organization identifiers
+
+To use it in Snowflake:
+1. Open **Projects > Notebooks** in Snowsight
+2. Click **Import .ipynb file**
+3. Select `snowflake_workspace.ipynb`
+4. Follow the steps in order for your chosen authentication method
+
 ## Data Collected
 
 | Collector | View | Schedule | Sourcetype |
@@ -183,13 +199,13 @@ token = jwt.encode(payload, private_key, algorithm="RS256")
 print(token)
 ```
 
-### Step 4: Configure Pack Variables
+### Step 4: Configure Pack Variables and UI Settings
 
-Set `snowflake_refresh_token` to the generated JWT and change the `loginBody` grant type to:
+1. Set `snowflake_auth_method` to `jwt`
+2. Paste the generated JWT into `snowflake_refresh_token`
+3. **Important:** In the Cribl UI, change the **Authentication** dropdown from `Login` to `None` on each collector. The JWT is passed directly as a Bearer token — no token exchange is needed.
 
-```
-grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=<JWT>&scope=session:role:CRIBL_COLLECTOR_ROLE
-```
+The `Authorization` header is automatically set to `Bearer <JWT>` and `X-Snowflake-Authorization-Token-Type` is set to `KEYPAIR_JWT` when `snowflake_auth_method` = `jwt`.
 
 ### JWT Token Renewal
 
