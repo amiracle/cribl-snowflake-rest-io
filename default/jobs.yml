@@ -31,14 +31,14 @@ in_snowflake_login_history:
       discovery:
         discoverType: none
       collectMethod: post
-      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
       collectBody: |-
         `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY WHERE EVENT_TIMESTAMP > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY EVENT_TIMESTAMP ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
       pagination:
         type: none
       authentication: login
-      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
+      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -131,14 +131,14 @@ in_snowflake_query_history:
       discovery:
         discoverType: none
       collectMethod: post
-      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
       collectBody: |-
         `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY WHERE START_TIME > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY START_TIME ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
       pagination:
         type: none
       authentication: login
-      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
+      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -231,14 +231,14 @@ in_snowflake_access_history:
       discovery:
         discoverType: none
       collectMethod: post
-      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
       collectBody: |-
         `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY WHERE QUERY_START_TIME > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY QUERY_START_TIME ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
       pagination:
         type: none
       authentication: login
-      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
+      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -331,14 +331,14 @@ in_snowflake_sessions:
       discovery:
         discoverType: none
       collectMethod: post
-      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
       collectBody: |-
         `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.SESSIONS WHERE CREATED_ON > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY CREATED_ON ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
       pagination:
         type: none
       authentication: login
-      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
-      loginBody: "`grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer&assertion=${C.vars['snowflake_jwt_token']}&scope=session:role:${C.vars['snowflake_role']}`"
+      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
+      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
