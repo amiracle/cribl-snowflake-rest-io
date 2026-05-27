@@ -70,7 +70,9 @@ in_snowflake_login_history:
         - name: Accept
           value: "'application/json'"
         - name: X-Snowflake-Authorization-Token-Type
-          value: "'OAUTH'"
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'KEYPAIR_JWT' : 'OAUTH'}`"
+        - name: Authorization
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'Bearer ' + C.vars['snowflake_refresh_token'] : ''}`"
       username: SET_VARIABLE_INSTEAD
       password: SET_VARIABLE_INSTEAD
     destructive: false
@@ -166,7 +168,9 @@ in_snowflake_query_history:
         - name: Accept
           value: "'application/json'"
         - name: X-Snowflake-Authorization-Token-Type
-          value: "'OAUTH'"
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'KEYPAIR_JWT' : 'OAUTH'}`"
+        - name: Authorization
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'Bearer ' + C.vars['snowflake_refresh_token'] : ''}`"
       username: SET_VARIABLE_INSTEAD
       password: SET_VARIABLE_INSTEAD
     destructive: false
@@ -262,7 +266,9 @@ in_snowflake_access_history:
         - name: Accept
           value: "'application/json'"
         - name: X-Snowflake-Authorization-Token-Type
-          value: "'OAUTH'"
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'KEYPAIR_JWT' : 'OAUTH'}`"
+        - name: Authorization
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'Bearer ' + C.vars['snowflake_refresh_token'] : ''}`"
       username: SET_VARIABLE_INSTEAD
       password: SET_VARIABLE_INSTEAD
     destructive: false
@@ -358,7 +364,9 @@ in_snowflake_sessions:
         - name: Accept
           value: "'application/json'"
         - name: X-Snowflake-Authorization-Token-Type
-          value: "'OAUTH'"
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'KEYPAIR_JWT' : 'OAUTH'}`"
+        - name: Authorization
+          value: "`${C.vars['snowflake_auth_method'] === 'jwt' ? 'Bearer ' + C.vars['snowflake_refresh_token'] : ''}`"
       username: SET_VARIABLE_INSTEAD
       password: SET_VARIABLE_INSTEAD
     destructive: false

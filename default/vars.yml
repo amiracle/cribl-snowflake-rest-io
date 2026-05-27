@@ -3,21 +3,26 @@ snowflake_account_identifier:
   lib: custom
   value: "'YOUR_ACCOUNT_IDENTIFIER'"
   description: "REQUIRED: Your Snowflake account identifier (e.g., 'zgjymzt-nec65309' or 'lsc79078.us-east-1')."
+snowflake_auth_method:
+  type: string
+  lib: custom
+  value: "'oauth'"
+  description: "Authentication method: 'oauth' for refresh token flow, 'jwt' for key pair JWT bearer."
 snowflake_client_id:
   type: string
   lib: custom
   value: "'YOUR_OAUTH_CLIENT_ID'"
-  description: "REQUIRED: OAuth2 Client ID from your Snowflake Security Integration."
+  description: "OAuth method: Client ID from your Snowflake Security Integration."
 snowflake_client_secret:
   type: encryptedString
   lib: custom
   value: "YOUR_OAUTH_CLIENT_SECRET"
-  description: "REQUIRED: OAuth2 Client Secret from your Snowflake Security Integration."
+  description: "OAuth method: Client Secret from your Snowflake Security Integration."
 snowflake_refresh_token:
   type: encryptedString
   lib: custom
-  value: "YOUR_REFRESH_TOKEN"
-  description: "REQUIRED: OAuth2 refresh token obtained from the authorization code flow."
+  value: "YOUR_REFRESH_TOKEN_OR_JWT"
+  description: "OAuth method: refresh token from auth code flow. JWT method: pre-generated JWT token."
 snowflake_warehouse:
   type: string
   lib: custom

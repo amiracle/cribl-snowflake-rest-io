@@ -2,6 +2,22 @@
 
 Cribl Stream collector pack that gathers security and audit data from Snowflake via the SQL REST API (`/api/v2/statements`).
 
+## Quick Start with Snowflake Notebook
+
+A Jupyter notebook (`snowflake_workspace.ipynb`) is included to help you set up the Snowflake environment for this pack. Import it into your Snowflake SQL Worksheet or run it locally to:
+
+1. Create the OAuth security integration
+2. Test the SQL queries used by each collector
+3. Set up the JWT key pair authentication (optional)
+4. Validate the `CRIBL_COLLECTOR` user and RSA key assignment
+5. Verify your account and organization identifiers
+
+To use it in Snowflake:
+1. Open **Projects > Notebooks** in Snowsight
+2. Click **Import .ipynb file**
+3. Select `snowflake_workspace.ipynb`
+4. Follow the steps in order for your chosen authentication method
+
 ## Data Collected
 
 | Collector | View | Schedule | Sourcetype |
@@ -15,9 +31,102 @@ Cribl Stream collector pack that gathers security and audit data from Snowflake 
 
 - Cribl Stream 4.17.0 or later
 - Snowflake account with `ACCOUNT_USAGE` access
-- RSA key pair for JWT authentication
+- One of the supported authentication methods configured (see below)
 
-## Authentication Setup (Key Pair JWT)
+## Authentication Methods
+
+This pack supports two authentication methods for the Snowflake SQL REST API:
+
+| Method | Best For | Token Lifetime | Requires External Process |
+|--------|----------|---------------|--------------------------|
+| **OAuth2 Refresh Token** | Production deployments | Long-lived (refresh token persists) | One-time browser auth |
+| **Key Pair JWT** | Fully automated / no browser | 60 min max | Yes (cron to regenerate JWT) |
+
+---
+
+## Method 1: OAuth2 Refresh Token (Recommended)
+
+This is the recommended approach for Cribl REST collection. After a one-time interactive authorization, the collector uses a long-lived refresh token to automatically obtain fresh access tokens on every run.
+
+### Step 1: Create Security Integration
+
+```sql
+USE ROLE ACCOUNTADMIN;
+
+CREATE SECURITY INTEGRATION cribl_oauth
+  TYPE = OAUTH
+  ENABLED = TRUE
+  OAUTH_CLIENT = CUSTOM
+  OAUTH_CLIENT_TYPE = 'CONFIDENTIAL'
+  OAUTH_REDIRECT_URI = 'https://localhost'
+  OAUTH_ISSUE_REFRESH_TOKENS = TRUE
+  OAUTH_ENFORCE_PKCE = FALSE;
+
+-- Unblock roles for use with this integration
+ALTER SECURITY INTEGRATION cribl_oauth SET BLOCKED_ROLES_LIST = ();
+```
+
+### Step 2: Get Client Credentials
+
+```sql
+SELECT SYSTEM$SHOW_OAUTH_CLIENT_SECRETS('CRIBL_OAUTH');
+```
+
+This returns `OAUTH_CLIENT_ID` and `OAUTH_CLIENT_SECRET`.
+
+### Step 3: Create a Dedicated Role
+
+```sql
+CREATE ROLE IF NOT EXISTS CRIBL_COLLECTOR_ROLE;
+GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE CRIBL_COLLECTOR_ROLE;
+GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE CRIBL_COLLECTOR_ROLE;
+GRANT ROLE CRIBL_COLLECTOR_ROLE TO USER <your_user>;
+```
+
+### Step 4: Authorize via Browser (One-Time)
+
+Open this URL in your browser (replace `<client_id>` with your URL-encoded client ID):
+
+```
+https://<account_identifier>.snowflakecomputing.com/oauth/authorize?response_type=code&client_id=<client_id>&redirect_uri=https%3A%2F%2Flocalhost&scope=session%3Arole%3ACRIBL_COLLECTOR_ROLE
+```
+
+After login, you'll be redirected to `https://localhost?code=<AUTH_CODE>`. Copy the `code` value.
+
+### Step 5: Exchange Code for Tokens
+
+```bash
+curl -X POST \
+  'https://<account_identifier>.snowflakecomputing.com/oauth/token-request' \
+  -H 'Content-Type: application/x-www-form-urlencoded' \
+  -d 'grant_type=authorization_code&code=<AUTH_CODE>&client_id=<url_encoded_client_id>&client_secret=<url_encoded_client_secret>&redirect_uri=https%3A%2F%2Flocalhost'
+```
+
+Save the `refresh_token` from the response (include the `ver:2:` prefix — it's part of the token).
+
+### Step 6: Configure Pack Variables
+
+| Variable | Value |
+|----------|-------|
+| `snowflake_account_identifier` | Your account identifier (e.g., `zgjymzt-nec65309`) |
+| `snowflake_client_id` | OAuth Client ID from Step 2 |
+| `snowflake_client_secret` | OAuth Client Secret from Step 2 |
+| `snowflake_refresh_token` | Refresh token from Step 5 |
+| `snowflake_warehouse` | Warehouse name (e.g., `COMPUTE_WH`) |
+| `snowflake_role` | Role name (e.g., `CRIBL_COLLECTOR_ROLE`) |
+
+### How It Works
+
+1. On each collection run, Cribl posts the refresh token to `/oauth/token-request` with `grant_type=refresh_token`
+2. Snowflake returns a fresh `access_token`
+3. Cribl uses the access token with `Authorization: Bearer <token>` and `X-Snowflake-Authorization-Token-Type: OAUTH` headers
+4. The SQL query is sent as a POST body to `/api/v2/statements`
+
+---
+
+## Method 2: Key Pair JWT
+
+Use this method for fully automated deployments where no interactive browser login is possible. Requires an external process to regenerate the JWT before it expires (max 60 minutes).
 
 ### Step 1: Generate RSA Key Pair
 
@@ -32,22 +141,24 @@ openssl rsa -in rsa_key.p8 -pubout -out rsa_key.pub
 ### Step 2: Assign Public Key to Snowflake User
 
 ```sql
--- Create a service user (or use an existing one)
-CREATE USER cribl_collector
+USE ROLE ACCOUNTADMIN;
+
+CREATE USER IF NOT EXISTS cribl_collector
   TYPE = SERVICE
-  DEFAULT_ROLE = ACCOUNTADMIN
+  DEFAULT_ROLE = CRIBL_COLLECTOR_ROLE
   DEFAULT_WAREHOUSE = COMPUTE_WH;
 
--- Assign the public key (paste contents without header/footer)
+-- Assign the public key (paste contents without BEGIN/END header/footer)
 ALTER USER cribl_collector SET RSA_PUBLIC_KEY='MIIBIjANBgkqh...your_key_here...';
 
--- Grant access to ACCOUNT_USAGE
-GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE ACCOUNTADMIN;
+-- Grant access
+CREATE ROLE IF NOT EXISTS CRIBL_COLLECTOR_ROLE;
+GRANT IMPORTED PRIVILEGES ON DATABASE SNOWFLAKE TO ROLE CRIBL_COLLECTOR_ROLE;
+GRANT USAGE ON WAREHOUSE COMPUTE_WH TO ROLE CRIBL_COLLECTOR_ROLE;
+GRANT ROLE CRIBL_COLLECTOR_ROLE TO USER cribl_collector;
 ```
 
 ### Step 3: Generate JWT Token
-
-Use the helper script to generate a JWT (valid up to 60 minutes):
 
 ```python
 #!/usr/bin/env python3
@@ -88,11 +199,28 @@ token = jwt.encode(payload, private_key, algorithm="RS256")
 print(token)
 ```
 
-### Step 4: Configure Cribl Pack Variables
+### Step 4: Configure Pack Variables and UI Settings
 
-Paste the generated JWT into the `snowflake_jwt_token` variable in Cribl Stream.
+1. Set `snowflake_auth_method` to `jwt`
+2. Paste the generated JWT into `snowflake_refresh_token`
+3. **Important:** In the Cribl UI, change the **Authentication** dropdown from `Login` to `None` on each collector. The JWT is passed directly as a Bearer token — no token exchange is needed.
 
-**Important:** The JWT expires after 60 minutes. For production use, set up a cron job or external process to regenerate the token and update the Cribl variable via the API.
+The `Authorization` header is automatically set to `Bearer <JWT>` and `X-Snowflake-Authorization-Token-Type` is set to `KEYPAIR_JWT` when `snowflake_auth_method` = `jwt`.
+
+### JWT Token Renewal
+
+The JWT expires after 60 minutes maximum. Automate renewal with a cron job:
+
+```bash
+# Example cron job (every 50 minutes)
+*/50 * * * * /path/to/generate_jwt.py | curl -s -X PATCH \
+  "https://your-cribl-leader:9000/api/v1/m/default/packs/cribl-snowflake-rest-io/vars/snowflake_refresh_token" \
+  -H "Authorization: Bearer <cribl_api_token>" \
+  -H "Content-Type: application/json" \
+  -d "{\"value\": \"$(cat)\"}"
+```
+
+---
 
 ## Installation
 
@@ -101,47 +229,36 @@ Paste the generated JWT into the `snowflake_jwt_token` variable in Cribl Stream.
 3. Click **Add Pack** > **Import from File**
 4. Upload the pack and configure the required variables
 
-## Configuration
+## Configuration Variables
 
-### Required Variables
+### Required
 
 | Variable | Description |
 |----------|-------------|
-| `snowflake_account_identifier` | Account identifier for URLs (e.g., `myorg-myaccount`) |
-| `snowflake_account_locator` | Uppercase account locator for JWT (e.g., `MYORG-MYACCOUNT`) |
-| `snowflake_user` | Snowflake user with RSA public key assigned |
-| `snowflake_jwt_token` | Pre-generated JWT signed with RSA private key |
-| `snowflake_warehouse` | Warehouse for query execution (e.g., `COMPUTE_WH`) |
+| `snowflake_account_identifier` | Account identifier for URLs (e.g., `zgjymzt-nec65309` or `lsc79078.us-east-1`) |
+| `snowflake_client_id` | OAuth2 Client ID |
+| `snowflake_client_secret` | OAuth2 Client Secret (stored encrypted) |
+| `snowflake_refresh_token` | Refresh token or JWT (stored encrypted) |
+| `snowflake_warehouse` | Warehouse for query execution |
+| `snowflake_role` | Role with ACCOUNT_USAGE access |
 
-### Optional Variables
+### Optional
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `snowflake_role` | `ACCOUNTADMIN` | Role with ACCOUNT_USAGE access |
 | `default_splunk_index` | `snowflake` | Default destination index |
 | `default_splunk_sourcetype` | `snowflake:audit` | Default sourcetype |
 
-## Authentication Flow
-
-1. Cribl posts the JWT to `https://<account>.snowflakecomputing.com/oauth/token-request` with `grant_type=urn:ietf:params:oauth:grant-type:jwt-bearer`
-2. Snowflake validates the JWT signature against the user's registered public key
-3. Returns an `access_token` (OAuth token)
-4. Cribl passes the token as `Authorization: Bearer <token>` with `X-Snowflake-Authorization-Token-Type: OAUTH` header on SQL API requests
-
 ## API Details
 
-Each collector issues a POST to `/api/v2/statements` with a JSON body containing:
-- `statement` — SQL query with time-window filter based on state tracking
+Each collector issues a POST (with body) to `/api/v2/statements` with a JSON body containing:
+- `statement` — SQL query with `DATEADD(day, -7, CURRENT_TIMESTAMP())` time window
 - `database` — `SNOWFLAKE`
 - `schema` — `ACCOUNT_USAGE`
 - `warehouse` — Configured warehouse
 - `role` — Configured role
 
 Responses contain a `data` array with row results and `resultSetMetaData` with column definitions.
-
-## State Tracking
-
-Each collector tracks the latest timestamp from successfully collected events. On subsequent runs, only records newer than the last-seen timestamp are fetched. First-run lookback is 7 days.
 
 ## Rate Limiting & Retries
 
@@ -150,30 +267,26 @@ Each collector tracks the latest timestamp from successfully collected events. O
 - Max 5 retry attempts per request
 - Respects `Retry-After` header
 
-## JWT Token Renewal
-
-The JWT token has a maximum lifetime of 60 minutes. For unattended operation, automate token renewal:
-
-```bash
-# Example cron job (every 50 minutes)
-*/50 * * * * /path/to/generate_jwt.py | curl -s -X PATCH \
-  "https://your-cribl-leader:9000/api/v1/m/default/packs/cribl-snowflake-rest-io/vars/snowflake_jwt_token" \
-  -H "Authorization: Bearer <cribl_api_token>" \
-  -H "Content-Type: application/json" \
-  -d "{\"value\": \"$(cat)\"}"
-```
-
 ## Troubleshooting
 
 | Issue | Resolution |
 |-------|-----------|
-| `invalid_client` | Wrong JWT format or user doesn't have RSA key assigned |
-| `invalid_grant` | JWT expired or wrong grant_type; regenerate token |
-| 401 Unauthorized | Token expired; regenerate JWT |
+| `invalid_client` | Wrong client_id/secret; ensure special chars are URL-encoded |
+| `invalid_grant` | Refresh token expired/revoked, or wrong grant_type for integration type |
+| 400 empty body | Ensure `collectMethod` is `post_with_body` (not `post`) |
+| 400 from SQL API | Check JSON body format; verify warehouse and role exist |
+| 401 Unauthorized | Access token expired; check refresh token is valid |
 | 403 Forbidden | Role lacks `IMPORTED PRIVILEGES` on SNOWFLAKE database |
+| Parse Error JS Exception | Verify breaker rulesets are empty or match response format |
 | Empty results | Check warehouse is running and not suspended |
 | Timeout | Increase warehouse size or reduce LIMIT; check `jobTimeout` |
-| 422 SQL error | Verify role has access to ACCOUNT_USAGE views |
+
+## Important Notes
+
+- Use `collectMethod: post_with_body` (not `post`) — only `post_with_body` sends the request body
+- The YAML key for the request body is `collectBody` (not `collectRequestBody`)
+- Special characters in client_id/secret (`+`, `/`, `=`) must be URL-encoded using `encodeURIComponent()`
+- Snowflake's `OAUTH_CLIENT = CUSTOM` integrations do NOT support `grant_type=client_credentials` — use refresh token or JWT bearer instead
 
 ## License
 
