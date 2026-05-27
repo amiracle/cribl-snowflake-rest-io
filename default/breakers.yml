@@ -2,60 +2,8 @@ Snowflake API Ruleset:
   lib: custom
   minRawLength: 256
   rules:
-    - condition: _raw.includes('"EVENT_TIMESTAMP"') || _raw.includes('"LOGIN_HISTORY"')
-      type: json_array
-      timestampAnchorRegex: /EVENT_TIMESTAMP/
-      timestamp:
-        type: auto
-        length: 150
-      timestampTimezone: UTC
-      timestampEarliest: -420weeks
-      timestampLatest: +1week
-      maxEventBytes: 134217728
-      disabled: false
-      parserEnabled: false
-      shouldUseDataRaw: false
-      jsonExtractAll: false
-      eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Snowflake Login History
-      jsonArrayField: data
-    - condition: _raw.includes('"QUERY_ID"') || _raw.includes('"QUERY_TEXT"')
-      type: json_array
-      timestampAnchorRegex: /START_TIME/
-      timestamp:
-        type: auto
-        length: 150
-      timestampTimezone: UTC
-      timestampEarliest: -420weeks
-      timestampLatest: +1week
-      maxEventBytes: 134217728
-      disabled: false
-      parserEnabled: false
-      shouldUseDataRaw: false
-      jsonExtractAll: false
-      eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Snowflake Query History
-      jsonArrayField: data
-    - condition: _raw.includes('"QUERY_START_TIME"') && _raw.includes('"DIRECT_OBJECTS_ACCESSED"')
-      type: json_array
-      timestampAnchorRegex: /QUERY_START_TIME/
-      timestamp:
-        type: auto
-        length: 150
-      timestampTimezone: UTC
-      timestampEarliest: -420weeks
-      timestampLatest: +1week
-      maxEventBytes: 134217728
-      disabled: false
-      parserEnabled: false
-      shouldUseDataRaw: false
-      jsonExtractAll: false
-      eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Snowflake Access History
-      jsonArrayField: data
     - condition: "true"
       type: json_array
-      timestampAnchorRegex: /CREATED_ON|EVENT_TIMESTAMP|START_TIME/
       timestamp:
         type: auto
         length: 150
@@ -68,6 +16,6 @@ Snowflake API Ruleset:
       shouldUseDataRaw: false
       jsonExtractAll: false
       eventBreakerRegex: /[\n\r]+(?!\s)/
-      name: Snowflake API Default
+      name: Snowflake SQL API Response
       jsonArrayField: data
-  description: "Event breaking rules for the Snowflake SQL REST API. Handles login history, query history, access history, and session data."
+  description: "Event breaking rules for Snowflake SQL REST API responses. Extracts rows from the data array."

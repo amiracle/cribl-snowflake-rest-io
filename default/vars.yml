@@ -1,8 +1,8 @@
 snowflake_account_identifier:
   type: string
   lib: custom
-  value: "'lsc79078.us-east-1'"
-  description: "REQUIRED: Your Snowflake account identifier (e.g., 'lsc79078.us-east-1')."
+  value: "'YOUR_ACCOUNT_IDENTIFIER'"
+  description: "REQUIRED: Your Snowflake account identifier (e.g., 'zgjymzt-nec65309' or 'lsc79078.us-east-1')."
 snowflake_client_id:
   type: string
   lib: custom

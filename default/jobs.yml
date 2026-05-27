@@ -20,9 +20,7 @@ in_snowflake_login_history:
       minTaskSize: 1MB
       maxTaskSize: 10MB
       stateTracking:
-        stateUpdateExpression: "__timestampExtracted !== false && {latestTime: (state.latestTime || 0) > _time ? state.latestTime : _time}"
-        stateMergeExpression: "(prevState.latestTime || 0) > newState.latestTime ? prevState : newState"
-        enabled: true
+        enabled: false
     enabled: false
   streamtags: []
   workerAffinity: false
@@ -30,15 +28,14 @@ in_snowflake_login_history:
     conf:
       discovery:
         discoverType: none
-      collectMethod: post
-      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
-      collectBody: |-
-        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY WHERE EVENT_TIMESTAMP > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY EVENT_TIMESTAMP ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
+      collectMethod: post_with_body
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: "`{\"statement\":\"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.LOGIN_HISTORY WHERE EVENT_TIMESTAMP > DATEADD(day, -7, CURRENT_TIMESTAMP()) ORDER BY EVENT_TIMESTAMP ASC LIMIT 10000\",\"database\":\"SNOWFLAKE\",\"schema\":\"ACCOUNT_USAGE\",\"warehouse\":\"COMPUTE_WH\",\"role\":\"CRIBL_COLLECTOR_ROLE\"}`"
       pagination:
         type: none
       authentication: login
-      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
-      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=refresh_token&refresh_token=${encodeURIComponent(C.vars['snowflake_refresh_token'])}&client_id=${encodeURIComponent(C.vars['snowflake_client_id'])}&client_secret=${encodeURIComponent(C.vars['snowflake_client_secret'])}&redirect_uri=${encodeURIComponent('https://localhost')}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -86,8 +83,7 @@ in_snowflake_login_history:
     preprocess:
       disabled: true
     throttleRatePerSec: "0"
-    breakerRulesets:
-      - Snowflake API Ruleset
+    breakerRulesets: []
     metadata:
       - name: __packsource
         value: "'cribl-snowflake-rest-io.snowflake-login-history'"
@@ -120,9 +116,7 @@ in_snowflake_query_history:
       minTaskSize: 1MB
       maxTaskSize: 10MB
       stateTracking:
-        stateUpdateExpression: "__timestampExtracted !== false && {latestTime: (state.latestTime || 0) > _time ? state.latestTime : _time}"
-        stateMergeExpression: "(prevState.latestTime || 0) > newState.latestTime ? prevState : newState"
-        enabled: true
+        enabled: false
     enabled: false
   streamtags: []
   workerAffinity: false
@@ -130,15 +124,14 @@ in_snowflake_query_history:
     conf:
       discovery:
         discoverType: none
-      collectMethod: post
-      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
-      collectBody: |-
-        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY WHERE START_TIME > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY START_TIME ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
+      collectMethod: post_with_body
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: "`{\"statement\":\"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.QUERY_HISTORY WHERE START_TIME > DATEADD(day, -7, CURRENT_TIMESTAMP()) ORDER BY START_TIME ASC LIMIT 10000\",\"database\":\"SNOWFLAKE\",\"schema\":\"ACCOUNT_USAGE\",\"warehouse\":\"COMPUTE_WH\",\"role\":\"CRIBL_COLLECTOR_ROLE\"}`"
       pagination:
         type: none
       authentication: login
-      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
-      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=refresh_token&refresh_token=${encodeURIComponent(C.vars['snowflake_refresh_token'])}&client_id=${encodeURIComponent(C.vars['snowflake_client_id'])}&client_secret=${encodeURIComponent(C.vars['snowflake_client_secret'])}&redirect_uri=${encodeURIComponent('https://localhost')}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -186,8 +179,7 @@ in_snowflake_query_history:
     preprocess:
       disabled: true
     throttleRatePerSec: "0"
-    breakerRulesets:
-      - Snowflake API Ruleset
+    breakerRulesets: []
     metadata:
       - name: __packsource
         value: "'cribl-snowflake-rest-io.snowflake-query-history'"
@@ -220,9 +212,7 @@ in_snowflake_access_history:
       minTaskSize: 1MB
       maxTaskSize: 10MB
       stateTracking:
-        stateUpdateExpression: "__timestampExtracted !== false && {latestTime: (state.latestTime || 0) > _time ? state.latestTime : _time}"
-        stateMergeExpression: "(prevState.latestTime || 0) > newState.latestTime ? prevState : newState"
-        enabled: true
+        enabled: false
     enabled: false
   streamtags: []
   workerAffinity: false
@@ -230,15 +220,14 @@ in_snowflake_access_history:
     conf:
       discovery:
         discoverType: none
-      collectMethod: post
-      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
-      collectBody: |-
-        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY WHERE QUERY_START_TIME > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY QUERY_START_TIME ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
+      collectMethod: post_with_body
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: "`{\"statement\":\"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.ACCESS_HISTORY WHERE QUERY_START_TIME > DATEADD(day, -7, CURRENT_TIMESTAMP()) ORDER BY QUERY_START_TIME ASC LIMIT 10000\",\"database\":\"SNOWFLAKE\",\"schema\":\"ACCOUNT_USAGE\",\"warehouse\":\"COMPUTE_WH\",\"role\":\"CRIBL_COLLECTOR_ROLE\"}`"
       pagination:
         type: none
       authentication: login
-      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
-      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=refresh_token&refresh_token=${encodeURIComponent(C.vars['snowflake_refresh_token'])}&client_id=${encodeURIComponent(C.vars['snowflake_client_id'])}&client_secret=${encodeURIComponent(C.vars['snowflake_client_secret'])}&redirect_uri=${encodeURIComponent('https://localhost')}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -286,8 +275,7 @@ in_snowflake_access_history:
     preprocess:
       disabled: true
     throttleRatePerSec: "0"
-    breakerRulesets:
-      - Snowflake API Ruleset
+    breakerRulesets: []
     metadata:
       - name: __packsource
         value: "'cribl-snowflake-rest-io.snowflake-access-history'"
@@ -320,9 +308,7 @@ in_snowflake_sessions:
       minTaskSize: 1MB
       maxTaskSize: 10MB
       stateTracking:
-        stateUpdateExpression: "__timestampExtracted !== false && {latestTime: (state.latestTime || 0) > _time ? state.latestTime : _time}"
-        stateMergeExpression: "(prevState.latestTime || 0) > newState.latestTime ? prevState : newState"
-        enabled: true
+        enabled: false
     enabled: false
   streamtags: []
   workerAffinity: false
@@ -330,15 +316,14 @@ in_snowflake_sessions:
     conf:
       discovery:
         discoverType: none
-      collectMethod: post
-      collectUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/api/v2/statements'"
-      collectBody: |-
-        `{"statement":"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.SESSIONS WHERE CREATED_ON > '${C.Time.strftime(state.latestTime || Date.now()/1000 - 60*60*24*7, '%Y-%m-%dT%H:%M:%SZ')}' ORDER BY CREATED_ON ASC LIMIT 10000","database":"SNOWFLAKE","schema":"ACCOUNT_USAGE","warehouse":"${C.vars['snowflake_warehouse']}","role":"${C.vars['snowflake_role']}"}`
+      collectMethod: post_with_body
+      collectUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/api/v2/statements`"
+      collectBody: "`{\"statement\":\"SELECT * FROM SNOWFLAKE.ACCOUNT_USAGE.SESSIONS WHERE CREATED_ON > DATEADD(day, -7, CURRENT_TIMESTAMP()) ORDER BY CREATED_ON ASC LIMIT 10000\",\"database\":\"SNOWFLAKE\",\"schema\":\"ACCOUNT_USAGE\",\"warehouse\":\"COMPUTE_WH\",\"role\":\"CRIBL_COLLECTOR_ROLE\"}`"
       pagination:
         type: none
       authentication: login
-      loginUrl: "'https://lsc79078.us-east-1.snowflakecomputing.com/oauth/token-request'"
-      loginBody: "`grant_type=refresh_token&refresh_token=${C.vars['snowflake_refresh_token']}&client_id=${C.vars['snowflake_client_id']}&client_secret=${C.vars['snowflake_client_secret']}&redirect_uri=https://localhost`"
+      loginUrl: "`https://${C.vars['snowflake_account_identifier']}.snowflakecomputing.com/oauth/token-request`"
+      loginBody: "`grant_type=refresh_token&refresh_token=${encodeURIComponent(C.vars['snowflake_refresh_token'])}&client_id=${encodeURIComponent(C.vars['snowflake_client_id'])}&client_secret=${encodeURIComponent(C.vars['snowflake_client_secret'])}&redirect_uri=${encodeURIComponent('https://localhost')}`"
       tokenRespAttribute: access_token
       getAuthTokenFromHeader: false
       authHeaderKey: Authorization
@@ -386,8 +371,7 @@ in_snowflake_sessions:
     preprocess:
       disabled: true
     throttleRatePerSec: "0"
-    breakerRulesets:
-      - Snowflake API Ruleset
+    breakerRulesets: []
     metadata:
       - name: __packsource
         value: "'cribl-snowflake-rest-io.snowflake-sessions'"
